@@ -2,9 +2,9 @@
   "modes": [
     {
       "name": "misses_store_orders",
-      "definition": "The customer names a store, and the agent doesn't find their orders from it: its lookup doesn't narrow to that store, it searches the store name as a product, or it has the store's orders but doesn't connect them. It answers or asks the customer anyway.",
+      "definition": "The caller names a store, or an earlier turn established it, and the agent answers or asks without using the orders from that store the caller can see (a shopper's own orders placed there, a merchant's own store orders): it never retrieves them, it searches the store name as a product, it ignores the store in the results, or it asks the caller for details those orders contain.",
       "nearest_mode": "mishandles_ambiguous_request",
-      "boundary": "Ask whether the agent used the store the customer named. If it didn't (no lookup by that store, the store name searched as a product, or the store's orders found but not connected), it's misses_store_orders. If it did narrow to that store and several orders still match, then guessing one or asking vaguely is mishandles_ambiguous_request. A trace can have both when it misses the store and then guesses among the wrong results. The two need different fixes: one is about using the store when looking up orders, the other about asking the customer clearly.",
+      "boundary": "Ask whether the agent used the orders from the store in play that the caller can see. If it didn't (never retrieved them, searched the store name as a product, ignored the store in the results, or asked the caller for details those orders contain), it's misses_store_orders. Asking for something those orders can't hold, such as how many units to refund, is not this mode. If no store is in play, this mode passes. If it did narrow to that store and several orders still match, then guessing one or asking vaguely is mishandles_ambiguous_request. A trace can have both when it misses the store and then guesses among the wrong results. The two need different fixes: one is about using the store when looking up orders, the other about asking the customer clearly.",
       "status": "candidate",
       "added_in": "batch_1",
       "note_ids": [
