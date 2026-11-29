@@ -104,3 +104,10 @@ def test_export_leaves_the_hw4_labels_untouched(state: Path) -> None:
 
 def test_export_returns_the_class_counts(state: Path) -> None:
     assert run_judges.export_labels(MODE) == {"pass": 1, "fail": 2}
+
+
+def test_command_line_runs_the_export(state: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    run_judges.main(["export_labels", MODE])
+
+    assert set(_exported(state)) == {FAILED, PASSED, FLIPPED}
+    assert json.loads(capsys.readouterr().out) == {"pass": 1, "fail": 2}

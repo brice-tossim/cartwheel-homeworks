@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
@@ -280,3 +282,40 @@ def _new_split(mode: str, seed: int) -> dict[str, list[str]]:
         min_per_class=10,
         eligible_trace_ids=[str(record["trace_id"]) for record in records],
     )
+
+
+_STEPS: dict[str, Callable[[str], object]] = {
+    "export_labels": export_labels,
+    "prepare_inputs": prepare_inputs,
+    "split_data": split_data,
+}
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Run one step from the command line and print its result as JSON.
+
+    Usage: ``uv run python -m analysis.run_judges <step> [mode]``, where
+    ``step`` is ``export_labels``, ``prepare_inputs`` or ``split_data`` and
+    ``mode`` defaults to ``misses_store_orders``.
+
+    Args:
+        argv: the arguments after the program name. Defaults to ``sys.argv``.
+    """
+    step, mode = _parse_args(argv)
+    _print_json(_STEPS[step](mode))
+
+
+def _parse_args(argv: list[str] | None) -> tuple[str, str]:
+    parser = argparse.ArgumentParser(prog="analysis.run_judges")
+    parser.add_argument("step", choices=sorted(_STEPS))
+    parser.add_argument("mode", nargs="?", default="misses_store_orders")
+    args = parser.parse_args(argv)
+    return str(args.step), str(args.mode)
+
+
+def _print_json(result: object) -> None:
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()
