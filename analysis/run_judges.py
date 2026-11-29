@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
 
-from analysis.helpers import _state
+from analysis.helpers import _state, split_labels
 from analysis.helpers.normalization import SessionGroup, TraceRecord
 from analysis.review_app.sessions import load_sessions
 from analysis.review_app.view import _session_context, _system_prompt
@@ -237,3 +237,46 @@ def _check_every_label_has_input(
     missing = labeled - {record["trace_id"] for record in records} - dropped
     if missing:
         raise ValueError(f"labeled turns missing from the sessions: {sorted(missing)}")
+
+
+_SPLITS = ("train", "dev", "test")
+
+
+def split_data(mode: str = "misses_store_orders", seed: int = 7) -> dict[str, list[str]]:
+    """Split the labeled turns of ``mode`` into train, dev and test, once.
+
+    Only turns with a saved judge input are split, stratified by label at
+    20% train, 40% dev and 40% test, with at least 10 of each class in dev
+    and test. The split is saved under ``mode`` in ``analysis/state/splits.json``,
+    leaving other modes untouched. When ``mode`` is already split, the saved
+    split is returned and nothing is rewritten, so it cannot be reshuffled.
+
+    Args:
+        mode: the failure mode to split.
+        seed: shuffle seed, used only for the first split.
+
+    Returns:
+        ``{"train": [...], "dev": [...], "test": [...]}`` of trace ids.
+
+    Raises:
+        GuardViolation: a class is too small for the split.
+    """
+    saved = _saved_split(mode)
+    return saved if saved is not None else _new_split(mode, seed)
+
+
+def _saved_split(mode: str) -> dict[str, list[str]] | None:
+    splits = _state.read_json(_state.state_path("splits.json"), default={})
+    saved = splits.get(mode)
+    return {name: list(saved[name]) for name in _SPLITS} if saved else None
+
+
+def _new_split(mode: str, seed: int) -> dict[str, list[str]]:
+    records = _state.read_json(_state.state_path(INPUTS_FILE), default=[])
+    return split_labels(
+        mode,
+        fractions=(0.20, 0.40, 0.40),
+        seed=seed,
+        min_per_class=10,
+        eligible_trace_ids=[str(record["trace_id"]) for record in records],
+    )
