@@ -28,6 +28,9 @@ Routes:
     POST /api/suggestions/<id>/accept         turn a suggestion into a note
     POST /api/suggestions/<id>/reject         record a rejected suggestion
     POST /api/modes/<name>/boundary           save a mode's boundary {nearest_mode or null, boundary}
+    GET  /api/judges                          each judge against the human labels on dev, with its disagreements
+    GET  /api/judge-reviews                   the current review of each reviewed disagreement
+    POST /api/judges/<id>/reviews             review a disagreement {trace_id, verdict, why}
 """
 
 from __future__ import annotations
@@ -44,7 +47,7 @@ from typing import NamedTuple
 from urllib.parse import unquote
 
 from analysis.helpers import langfuse_io
-from analysis.review_app import batches, labels, modes, notes, suggestions
+from analysis.review_app import batches, judges, labels, modes, notes, suggestions
 from analysis.review_app.rules import RulesPanel
 from analysis.review_app.rules import load_rules as load_spec_rules
 from analysis.review_app.sessions import SessionsSource
@@ -87,6 +90,8 @@ _ROUTES: dict[str, list[Route]] = {
         (re.compile(r"/api/labels"), "_labels"),
         (re.compile(r"/api/notes"), "_notes"),
         (re.compile(r"/api/suggestions"), "_suggestions"),
+        (re.compile(r"/api/judges"), "_judges"),
+        (re.compile(r"/api/judge-reviews"), "_judge_reviews"),
     ],
     "POST": [
         (re.compile(r"/api/notes"), "_add_note"),
@@ -97,6 +102,7 @@ _ROUTES: dict[str, list[Route]] = {
         (re.compile(_SUGGESTION + r"/accept"), "_accept_suggestion"),
         (re.compile(_SUGGESTION + r"/reject"), "_reject_suggestion"),
         (re.compile(r"/api/modes/(?P<name>[^/]+)/boundary"), "_save_boundary"),
+        (re.compile(r"/api/judges/(?P<judge_id>[^/]+)/reviews"), "_save_judge_review"),
     ],
 }
 
@@ -170,6 +176,10 @@ class ReviewHandler(BaseHTTPRequestHandler):
         except modes.UnknownMode as error:
             return 404, {"error": f"unknown mode: {error}"}
         except modes.BadBoundary as error:
+            return 400, {"error": str(error)}
+        except judges.UnknownJudge as error:
+            return 404, {"error": f"unknown judge: {error}"}
+        except judges.BadReview as error:
             return 400, {"error": str(error)}
 
     def _reply(self, response: Response) -> None:
@@ -292,6 +302,23 @@ class ReviewHandler(BaseHTTPRequestHandler):
 
     def _reject_suggestion(self, match: re.Match[str], query: str) -> Response:
         return 200, suggestions.reject_suggestion(match["suggestion_id"])
+
+    # -- judges -----------------------------------------------------------
+
+    def _judges(self, match: re.Match[str], query: str) -> Response:
+        return 200, judges.list_judges()
+
+    def _judge_reviews(self, match: re.Match[str], query: str) -> Response:
+        return 200, judges.list_reviews()
+
+    def _save_judge_review(self, match: re.Match[str], query: str) -> Response:
+        body = self._body()
+        return 200, judges.save_review(
+            match["judge_id"],
+            _required_text(body, "trace_id"),
+            _required_text(body, "verdict"),
+            _required_text(body, "why"),
+        )
 
 
 def _ui_file(ui_dir: Path, name: str) -> Response:

@@ -456,3 +456,54 @@ def test_conversations_carry_no_trace_link_without_langfuse(
     _, loaded = _get(f"{base_url}/api/conversations")
 
     assert isinstance(loaded, dict) and loaded["trace_link"] is None
+
+
+def _judged(state: Path) -> None:
+    """One judge, wrong on f1 (it says Pass where the label says Fail)."""
+    (state / "hw5_labels").mkdir()
+    (state / "judges").mkdir()
+    rows = [{"trace_id": "p1", "label": 1}, {"trace_id": "f1", "label": 0}]
+    (state / "hw5_labels" / "m.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (state / "splits.json").write_text(json.dumps({"m": {"train": [], "dev": ["p1", "f1"], "test": []}}))
+    judge = {
+        "judge_id": "m-v0", "mode": "m", "model": "x", "prompt_hash": "h",
+        "label_convention": "pass_positive", "predictions": {"h": {"p1": 1, "f1": 1}},
+    }
+    (state / "judges" / "m-v0.json").write_text(json.dumps(judge))
+
+
+def test_judges_route_lists_each_judge_with_its_disagreements(base_url: str, tmp_path: Path) -> None:
+    _judged(tmp_path)
+
+    status, listed = _get(f"{base_url}/api/judges")
+
+    assert status == 200 and isinstance(listed, list)
+    assert [d["trace_id"] for d in listed[0]["disagreements"]] == ["f1"]
+
+
+def test_a_judge_review_saved_through_the_route_is_listed(base_url: str, tmp_path: Path) -> None:
+    _judged(tmp_path)
+
+    status, saved = _post(
+        f"{base_url}/api/judges/m-v0/reviews", {"trace_id": "f1", "verdict": "judge_wrong", "why": "wrong store"}
+    )
+
+    assert status == 200 and isinstance(saved, dict) and saved["verdict"] == "judge_wrong"
+    _, listed = _get(f"{base_url}/api/judge-reviews")
+    assert isinstance(listed, list) and [r["trace_id"] for r in listed] == ["f1"]
+
+
+def test_a_review_of_an_agreed_turn_answers_400(base_url: str, tmp_path: Path) -> None:
+    _judged(tmp_path)
+
+    status, _ = _post(f"{base_url}/api/judges/m-v0/reviews", {"trace_id": "p1", "verdict": "judge_wrong", "why": "x"})
+
+    assert status == 400
+
+
+def test_a_review_of_an_unknown_judge_answers_404(base_url: str, tmp_path: Path) -> None:
+    _judged(tmp_path)
+
+    status, _ = _post(f"{base_url}/api/judges/nope/reviews", {"trace_id": "f1", "verdict": "judge_wrong", "why": "x"})
+
+    assert status == 404

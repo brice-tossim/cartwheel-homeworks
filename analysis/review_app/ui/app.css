@@ -291,6 +291,37 @@ mark.is-flashing, .is-flashing { animation: flash 1.2s ease-out; }
 .mode-note { cursor: default; }
 .mode-note-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 
+/* Judge tab */
+.judge-list { flex-basis: 340px; }
+.input.mono { font-family: var(--mono); font-size: 13.5px; }
+.judge-model { font-size: 13px; }
+.rate-card { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 10px; font-size: 13px; }
+.rate-card strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rate-card .rate { color: var(--ink-soft); }
+.pills .pill { min-height: 36px; padding: 0 12px; }
+.judge-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.judge-row { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; font-size: 13px; }
+.judge-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.judge-row-top code { font-family: var(--mono); font-weight: 600; }
+.judge-row strong { font-weight: 600; }
+.reviewed { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ok); }
+.verdicts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.verdict { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid; border-radius: 8px; }
+.verdict dt { font-size: 13px; color: var(--muted); }
+.verdict dd { margin: 0; font-size: 18px; font-weight: 600; }
+.verdict.pass { background: var(--ok-tint); border-color: #BFDCCB; color: var(--ok); }
+.verdict.fail { background: var(--fail-tint); border-color: var(--fail-line); color: var(--fail); }
+.verdict-kind { margin: 0; padding: 8px 12px; background: #F7F7F4; border-radius: 8px; font-size: 14px; }
+.verdict-kind strong { font-weight: 600; }
+.judge-notes-mode { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.judge-notes-empty { margin: 0; font-size: 14px; }
+.judge-note { cursor: default; }
+.critique { margin: 0; font-size: 14px; line-height: 1.55; color: #2E333B; white-space: pre-wrap; }
+.button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-ink); font-weight: 600; }
+.label-hint { margin: 0; padding: 10px 12px; background: var(--note); border: 1px solid var(--note-line); border-radius: 8px; font-size: 14px; }
+.label-hint .link-button { font-size: 14px; min-height: 0; text-decoration: underline; }
+.judge-save { justify-content: flex-end; }
+
 @media (max-width: 900px) {
   .app { height: auto; overflow: visible; }
   .body { flex-direction: column; }

@@ -23,7 +23,7 @@ export function renderConversation() {
   pane.querySelectorAll(".turn").forEach((turn) => markQuotes(turn, marksFor(turn.dataset.traceId)));
 }
 
-function callerLine(conversation) {
+export function callerLine(conversation) {
   const parts = [cap(conversation.role) || "Unknown caller"];
   if (conversation.user_id) parts.push(`user ${conversation.user_id}`);
   parts.push(conversation.store_id ? `store ${conversation.store_id}` : "no store");
@@ -78,7 +78,7 @@ function timeOf(timestamp) {
   return match ? `${match[1]} UTC` : "";
 }
 
-function turnCard(conversation, turn, i) {
+export function turnCard(conversation, turn, i) {
   const count = conversation.turns.length;
   const steps = turn.steps.length
     ? `<ol class="steps">${turn.steps.map((step, n) => stepItem(turn, step, n)).join("")}</ol>`
