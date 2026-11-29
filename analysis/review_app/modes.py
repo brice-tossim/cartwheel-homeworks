@@ -12,9 +12,10 @@ any one mode are listed apart. Batches sharing a number
 from __future__ import annotations
 
 import re
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from analysis.helpers._state import read_json, state_path, write_json
+from analysis.review_app import notes
 from analysis.review_app.batches import Batch, load_batches
 
 
@@ -80,6 +81,15 @@ class BadBoundary(ValueError):
     """The boundary's nearest mode or text can't be saved."""
 
 
+class BadNoteKind(ValueError):
+    """The kind is not failure or close_negative, or the mode doesn't link the note."""
+
+
+type NoteKind = Literal["failure", "close_negative"]
+
+_NOTE_KINDS: tuple[NoteKind, ...] = ("failure", "close_negative")
+
+
 def list_modes() -> list[ModeView]:
     """Return every failure mode, in the order patterns.json lists them."""
     patterns = _patterns()
@@ -99,6 +109,74 @@ def save_boundary(name: str, nearest_mode: str | None, boundary: str) -> ModeVie
     text = _checked_boundary(patterns, name, nearest_mode, boundary)
     _write(patterns, pattern, nearest_mode, text)
     return _view(pattern, _batch_numbers(load_batches()))
+
+
+def save_note_kind(name: str, note_id: str, kind: str) -> ModeView:
+    """Count one of a mode's notes as a failure or as a close negative, and return the mode.
+
+    The note's turn follows it: the turn is one of the mode's examples while
+    any of its notes counts as a failure, else a close negative while any of
+    its notes counts as one.
+
+    Raises:
+        UnknownMode: no mode has this name.
+        BadNoteKind: the kind is not failure or close_negative, or the mode
+            lists the note neither as a failure nor as a close negative.
+    """
+    patterns = _patterns()
+    pattern = _find(patterns, name)
+    _move_note(pattern, note_id, _checked_kind(pattern, note_id, kind))
+    _place_turn(pattern, _trace_of(note_id))
+    _save_modes(patterns)
+    return _view(pattern, _batch_numbers(load_batches()))
+
+
+def _checked_kind(pattern: Pattern, note_id: str, kind: str) -> NoteKind:
+    for known in _NOTE_KINDS:
+        if kind == known:
+            break
+    else:
+        raise BadNoteKind(f"kind {kind} is neither failure nor close_negative")
+    if note_id not in pattern["note_ids"] + pattern.get("close_negative_note_ids", []):
+        raise BadNoteKind(f"{pattern['name']} links no note {note_id}")
+    return known
+
+
+def _move_note(pattern: Pattern, note_id: str, kind: NoteKind) -> None:
+    # A note already of that kind keeps its place; a moved one goes to the end of its new list.
+    is_failure = kind == "failure"
+    failures = _with_or_without(pattern["note_ids"], note_id, is_failure)
+    negatives = _with_or_without(pattern.get("close_negative_note_ids", []), note_id, not is_failure)
+    pattern["note_ids"] = failures
+    pattern["close_negative_note_ids"] = negatives
+
+
+def _save_modes(patterns: list[Pattern]) -> None:
+    path = state_path("patterns.json")
+    saved: dict[str, object] = read_json(path)
+    write_json(path, {**saved, "modes": patterns})
+
+
+def _trace_of(note_id: str) -> str:
+    for note in notes.list_notes():
+        if note.get("id") == note_id:
+            return str(note["trace_id"])
+    raise notes.UnknownNote(note_id)
+
+
+def _place_turn(pattern: Pattern, trace_id: str) -> None:
+    turn_notes = {str(n["id"]) for n in notes.list_notes() if n.get("trace_id") == trace_id}
+    is_failure = bool(turn_notes & set(pattern["note_ids"]))
+    is_negative = not is_failure and bool(turn_notes & set(pattern.get("close_negative_note_ids", [])))
+    pattern["example_trace_ids"] = _with_or_without(pattern["example_trace_ids"], trace_id, is_failure)
+    pattern["close_negative_trace_ids"] = _with_or_without(pattern.get("close_negative_trace_ids", []), trace_id, is_negative)
+
+
+def _with_or_without(trace_ids: list[str], trace_id: str, keep: bool) -> list[str]:
+    without = [t for t in trace_ids if t != trace_id]
+    if not keep:
+        return without
+    return trace_ids if trace_id in trace_ids else [*without, trace_id]
 
 
 def _patterns() -> list[Pattern]:
@@ -130,9 +208,7 @@ def _checked_boundary(patterns: list[Pattern], name: str, nearest_mode: str | No
 def _write(patterns: list[Pattern], pattern: Pattern, nearest_mode: str | None, boundary: str) -> None:
     pattern["nearest_mode"] = nearest_mode
     pattern["boundary"] = boundary
-    path = state_path("patterns.json")
-    saved: dict[str, object] = read_json(path)
-    write_json(path, {**saved, "modes": patterns})
+    _save_modes(patterns)
 
 
 def _batch_numbers(batches: list[Batch]) -> dict[str, int]:

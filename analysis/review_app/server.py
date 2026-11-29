@@ -28,6 +28,7 @@ Routes:
     POST /api/suggestions/<id>/accept         turn a suggestion into a note
     POST /api/suggestions/<id>/reject         record a rejected suggestion
     POST /api/modes/<name>/boundary           save a mode's boundary {nearest_mode or null, boundary}
+    POST /api/modes/<name>/notes/<id>         count a mode's note {kind: failure or close_negative}
     GET  /api/judges                          each judge against the human labels on dev, with its disagreements
     GET  /api/judge-reviews                   the current review of each reviewed disagreement
     POST /api/judges/<id>/reviews             review a disagreement {trace_id, verdict, why}
@@ -102,6 +103,7 @@ _ROUTES: dict[str, list[Route]] = {
         (re.compile(_SUGGESTION + r"/accept"), "_accept_suggestion"),
         (re.compile(_SUGGESTION + r"/reject"), "_reject_suggestion"),
         (re.compile(r"/api/modes/(?P<name>[^/]+)/boundary"), "_save_boundary"),
+        (re.compile(r"/api/modes/(?P<name>[^/]+)/notes/(?P<note_id>[^/]+)"), "_save_note_kind"),
         (re.compile(r"/api/judges/(?P<judge_id>[^/]+)/reviews"), "_save_judge_review"),
     ],
 }
@@ -175,7 +177,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
             return 400, {"error": str(error)}
         except modes.UnknownMode as error:
             return 404, {"error": f"unknown mode: {error}"}
-        except modes.BadBoundary as error:
+        except (modes.BadBoundary, modes.BadNoteKind) as error:
             return 400, {"error": str(error)}
         except judges.UnknownJudge as error:
             return 404, {"error": f"unknown judge: {error}"}
@@ -249,6 +251,9 @@ class ReviewHandler(BaseHTTPRequestHandler):
         return 200, modes.save_boundary(
             match["name"], _text_or_null(body, "nearest_mode"), _required_text(body, "boundary")
         )
+
+    def _save_note_kind(self, match: re.Match[str], query: str) -> Response:
+        return 200, modes.save_note_kind(match["name"], match["note_id"], _required_text(self._body(), "kind"))
 
     # -- labels -----------------------------------------------------------
 

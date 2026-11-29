@@ -22,6 +22,7 @@ export function filterJudge(filter) {
 
 export function openDisagreement(traceId) {
   state.judgeTrace = traceId;
+  state.judgeMovedNote = null;
   remember("judgeTrace", traceId);
   renderAll({ keepScroll: false });
   $("judge-turn").scrollTop = 0;
@@ -62,6 +63,17 @@ export async function saveReview(traceId) {
     saved = true;
   }, "Review saved");
   if (saved) stepDisagreement(1);
+}
+
+// Count a note as a failure or a close negative of the judge's mode; the label stays as it is.
+export async function setNoteKind(noteId, kind) {
+  const name = currentJudge().mode;
+  await act(async () => {
+    const mode = await postJSON(`/api/modes/${encodeURIComponent(name)}/notes/${encodeURIComponent(noteId)}`, { kind });
+    state.modes = state.modes.map((m) => (m.name === mode.name ? mode : m));
+    state.judgeMovedNote = noteId;
+  }, "Note moved");
+  renderJudge();
 }
 
 // The label itself changes only in the Label tab, on that turn.

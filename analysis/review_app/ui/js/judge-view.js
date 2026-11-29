@@ -167,11 +167,21 @@ function notesCard(d) {
 
 function modeNote(note, isNegative) {
   const where = note.quote ? (note.step ? `on step ${note.step}` : "on the selected text") : "on the whole turn";
-  return `<figure class="note judge-note">
+  return `<figure class="note judge-note${isNegative ? " is-negative" : ""}">
     <span class="note-where">${isNegative ? "Close negative" : "Linked to this mode"} · ${where}</span>
     ${note.quote ? `<blockquote>“${inline(note.quote)}”</blockquote>` : ""}
     <p class="note-text">${inline(note.note)}</p>
+    <div class="row judge-note-kind" role="group" aria-label="This note counts as">
+      <span class="muted">Counts as</span>
+      ${kindChoice(note.id, "failure", "A failure", !isNegative)}
+      ${kindChoice(note.id, "close_negative", "A close negative", isNegative)}
+    </div>
+    ${state.judgeMovedNote === note.id ? '<p class="muted judge-note-saved">Saved to the mode. Your label on this turn didn’t change.</p>' : ""}
   </figure>`;
+}
+
+function kindChoice(noteId, kind, label, pressed) {
+  return `<button type="button" class="button small" data-action="judge-note-kind" data-note="${esc(noteId)}" data-kind="${kind}" aria-pressed="${pressed}">${label}</button>`;
 }
 
 function verdictsCard(d) {

@@ -8,7 +8,7 @@ import { act, currentTurnId, decideSuggestion, focusNoteBox, markNoFailure, remo
 import { hidePopover, openPopoverForSelection, savePopoverNote } from "./selection-popover.js";
 import { loadAll } from "./server.js";
 import { saveLabels } from "./label-actions.js";
-import { filterJudge, openDisagreement, pickJudge, pickVerdict, relabel, saveReview, stepDisagreement, typeWhy } from "./judge-actions.js";
+import { filterJudge, openDisagreement, pickJudge, pickVerdict, relabel, saveReview, setNoteKind, stepDisagreement, typeWhy } from "./judge-actions.js";
 import { cancelBoundary, editBoundary, pickNearest, saveBoundary } from "./mode-actions.js";
 import { renderSide } from "./side-panel.js";
 import { remember, state } from "./state.js";
@@ -170,6 +170,7 @@ function bindJudge() {
     if (action === "judge-verdict") pickVerdict(button.dataset.verdict);
     if (action === "judge-save") saveReview(button.dataset.trace);
     if (action === "judge-relabel") relabel(button.dataset.trace);
+    if (action === "judge-note-kind" && button.getAttribute("aria-pressed") !== "true") setNoteKind(button.dataset.note, button.dataset.kind);
     if (action === "toggle-answer") {
       const key = button.dataset.key;
       if (state.openAnswers.has(key)) state.openAnswers.delete(key);

@@ -152,6 +152,23 @@ def test_a_removed_note_is_left_out() -> None:
     assert "No note on this turn is linked to this mode" in side
 
 
+def test_each_note_shows_what_it_counts_as() -> None:
+    notes = [_note("n1", "Wrong store."), _note("n2", "A close call.")]
+    side = _text(_render(judgeTrace="f1bbbbbbbbbb", modes=MODES, notes=notes), "side")
+
+    assert side.count("Counts as") == 2
+    assert 'data-note="n1" data-kind="failure" aria-pressed="true"' in side
+    assert 'data-note="n1" data-kind="close_negative" aria-pressed="false"' in side
+    assert 'data-note="n2" data-kind="close_negative" aria-pressed="true"' in side
+
+
+def test_a_moved_note_says_it_was_saved_and_the_label_kept() -> None:
+    notes = [_note("n1", "Wrong store.")]
+    side = _text(_render(judgeTrace="f1bbbbbbbbbb", modes=MODES, notes=notes, judgeMovedNote="n1"), "side")
+
+    assert "Saved to the mode. Your label on this turn didn’t change." in side
+
+
 def test_no_judge_yet_says_so() -> None:
     listing = _text(_render(judges=[]), "list")
 

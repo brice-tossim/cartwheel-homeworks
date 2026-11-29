@@ -316,6 +316,11 @@ mark.is-flashing, .is-flashing { animation: flash 1.2s ease-out; }
 .judge-notes-mode { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
 .judge-notes-empty { margin: 0; font-size: 14px; }
 .judge-note { cursor: default; }
+.judge-note.is-negative { background: #F3F5F8; border-color: #D5DAE2; }
+.judge-note.is-negative .note-where { color: #3C4656; }
+.judge-note-kind { align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(0, 0, 0, 0.08); }
+.judge-note-kind .muted { flex-basis: 100%; font-size: 13px; }
+.judge-note-saved { margin: 0; font-size: 13px; }
 .critique { margin: 0; font-size: 14px; line-height: 1.55; color: #2E333B; white-space: pre-wrap; }
 .button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-ink); font-weight: 600; }
 .label-hint { margin: 0; padding: 10px 12px; background: var(--note); border: 1px solid var(--note-line); border-radius: 8px; font-size: 14px; }

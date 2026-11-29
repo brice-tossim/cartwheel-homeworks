@@ -507,3 +507,35 @@ def test_a_review_of_an_unknown_judge_answers_404(base_url: str, tmp_path: Path)
     status, _ = _post(f"{base_url}/api/judges/nope/reviews", {"trace_id": "f1", "verdict": "judge_wrong", "why": "x"})
 
     assert status == 404
+
+
+def _linked_note(tmp_path: Path) -> None:
+    _boundary_modes(tmp_path)
+    (tmp_path / "annotations.json").write_text(json.dumps({"annotations": [{"id": "n1", "trace_id": "t1", "note": "x"}]}))
+    patterns = json.loads((tmp_path / "patterns.json").read_text())
+    patterns["modes"][0]["note_ids"] = ["n1"]
+    (tmp_path / "patterns.json").write_text(json.dumps(patterns))
+
+
+def test_a_note_moved_to_the_close_negatives_answers_the_updated_mode(base_url: str, tmp_path: Path) -> None:
+    _linked_note(tmp_path)
+
+    status, saved = _post(f"{base_url}/api/modes/no_reply/notes/n1", {"kind": "close_negative"})
+
+    assert status == 200 and isinstance(saved, dict)
+    assert (saved["note_ids"], saved["close_negative_note_ids"]) == ([], ["n1"])
+    assert (saved["example_trace_ids"], saved["close_negative_trace_ids"]) == ([], ["t1"])
+
+
+@pytest.mark.parametrize(("path", "body", "expected"), [
+    ("/api/modes/ghost/notes/n1", {"kind": "failure"}, 404),
+    ("/api/modes/no_reply/notes/n9", {"kind": "failure"}, 400),
+    ("/api/modes/no_reply/notes/n1", {"kind": "maybe"}, 400),
+    ("/api/modes/no_reply/notes/n1", {}, 400),
+])
+def test_a_bad_note_move_is_refused(base_url: str, tmp_path: Path, path: str, body: dict[str, object], expected: int) -> None:
+    _linked_note(tmp_path)
+
+    status, _ = _post(base_url + path, body)
+
+    assert status == expected

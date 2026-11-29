@@ -43,6 +43,7 @@ export const state = {
   judgeTrace: remembered("judgeTrace", null),
   judgeFilter: "all",
   judgeDrafts: {},
+  judgeMovedNote: null,
   view: remembered("view", "read"),
   filters: { batch: "", search: "", role: "", action: "", tool: "", twoTurns: false, unread: false, suggested: false, unlabeled: false },
   selectedId: remembered("selected", null),
