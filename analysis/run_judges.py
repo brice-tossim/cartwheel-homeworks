@@ -2,10 +2,33 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
 
 from analysis.helpers import _state
+from analysis.helpers.normalization import SessionGroup, TraceRecord
+from analysis.review_app.sessions import load_sessions
+from analysis.review_app.view import _session_context, _system_prompt
+
+type Message = dict[str, object]
+
+INPUTS_FILE = "hw5_trace_inputs.json"
+_CONTEXT_KEYS = ("User role", "User id", "Store id")
+
+
+class InputsSummary(TypedDict):
+    """What prepare_inputs saved."""
+
+    records: int
+    repeated_runs_dropped: list[str]
+
+
+class InputRecord(TypedDict):
+    """One judge input: the judged turn's id and the messages the judge reads."""
+
+    trace_id: str
+    trace: list[Message]
 
 
 class Evidence(TypedDict):
@@ -93,3 +116,124 @@ def _write_hw5_labels(mode: str, rows: list[ExportedLabel]) -> Path:
 def _class_counts(rows: list[ExportedLabel]) -> dict[str, int]:
     passed = sum(row["label"] == 1 for row in rows)
     return {"pass": passed, "fail": len(rows) - passed}
+
+
+def prepare_inputs(
+    mode: str = "misses_store_orders",
+    load: Callable[[], list[SessionGroup]] | None = None,
+) -> InputsSummary:
+    """Save the judge input for every labeled turn of ``mode``.
+
+    Writes ``analysis/state/hw5_trace_inputs.json``: a JSON list with one
+    record per labeled turn, holding only ``trace_id`` and ``trace``. The
+    trace starts with the session context (caller role, user id, store id),
+    then every earlier turn of the session, then the judged turn. Labels,
+    notes and scenario metadata are left out. When a scenario ran in several
+    sessions, only its first session is kept. Run it once: every prompt
+    version must read the same file.
+
+    Args:
+        mode: the failure mode whose HW5 labels select the turns.
+        load: returns the reviewed sessions, oldest first. Defaults to the
+            review app's loader (Langfuse, else the local export).
+
+    Returns:
+        The number of saved records and the labeled turns dropped as
+        repeated scenario runs.
+
+    Raises:
+        ValueError: a labeled turn is in none of the sessions.
+    """
+    labeled = _hw5_labeled_ids(mode)
+    sessions = _labeled_sessions((load or _reviewed_sessions)(), labeled)
+    sessions, dropped = _first_run_per_scenario(sessions)
+    records = _input_records(sessions, labeled)
+    _check_every_label_has_input(labeled, records, dropped)
+    _state.write_json(_state.state_path(INPUTS_FILE), records)
+    return InputsSummary(records=len(records), repeated_runs_dropped=sorted(labeled & dropped))
+
+
+def _reviewed_sessions() -> list[SessionGroup]:
+    return load_sessions()["sessions"]
+
+
+def _hw5_labeled_ids(mode: str) -> set[str]:
+    rows = _state.read_jsonl(_state.state_path("hw5_labels", f"{mode}.jsonl"))
+    return {str(row["trace_id"]) for row in rows}
+
+
+def _labeled_sessions(sessions: list[SessionGroup], labeled: set[str]) -> list[SessionGroup]:
+    return [s for s in sessions if any(str(t["id"]) in labeled for t in s["traces"])]
+
+
+def _first_run_per_scenario(
+    sessions: list[SessionGroup],
+) -> tuple[list[SessionGroup], set[str]]:
+    # A rerun of a scenario repeats the same customer messages, so it adds
+    # almost nothing and could leak across splits. Sessions are oldest first.
+    kept: list[SessionGroup] = []
+    seen: set[str] = set()
+    dropped: set[str] = set()
+    for session in sessions:
+        scenario = _scenario_id(session["traces"][0])
+        if scenario and scenario in seen:
+            dropped.update(str(trace["id"]) for trace in session["traces"])
+            continue
+        if scenario:
+            seen.add(scenario)
+        kept.append(session)
+    return kept, dropped
+
+
+def _scenario_id(trace: TraceRecord) -> str | None:
+    meta = trace.get("meta")
+    scenario = meta.get("scenario_id") if isinstance(meta, dict) else None
+    return str(scenario) if scenario else None
+
+
+def _input_records(sessions: list[SessionGroup], labeled: set[str]) -> list[InputRecord]:
+    records: list[InputRecord] = []
+    for session in sessions:
+        context = _context_message(session["traces"][0])
+        history: list[Message] = []
+        for trace in session["traces"]:
+            history = history + [_judge_message(m) for m in _trace_messages(trace)]
+            if str(trace["id"]) in labeled:
+                records.append(InputRecord(trace_id=str(trace["id"]), trace=[context, *history]))
+    return records
+
+
+def _context_message(trace: TraceRecord) -> Message:
+    # CLI runs carry no system prompt in their input; their role is in the
+    # trace metadata instead.
+    context = _session_context(_system_prompt(trace.get("input")))
+    meta = trace.get("meta")
+    if "User role" not in context and isinstance(meta, dict) and meta.get("role"):
+        context["User role"] = str(meta["role"])
+    lines = "; ".join(f"{key}: {context[key]}" for key in _CONTEXT_KEYS if key in context)
+    return {"role": "system", "text": f"Session context: {lines}"}
+
+
+def _trace_messages(trace: TraceRecord) -> list[Message]:
+    steps = trace.get("trace")
+    return [dict(step) for step in steps if isinstance(step, dict)] if isinstance(steps, list) else []
+
+
+def _judge_message(message: Message) -> Message:
+    # The helper that renders a trace for the judge prints a tool call's
+    # arguments but not its name, so the name goes inside the arguments.
+    if message.get("role") == "tool_call":
+        name = message.get("name")
+        return {"role": "tool_call", "name": name,
+                "arguments": {"name": name, "arguments": message.get("arguments")}}
+    if message.get("role") == "tool_result":
+        return {"role": "tool_result", "name": message.get("name"), "content": message.get("content")}
+    return {"role": message.get("role"), "text": message.get("text")}
+
+
+def _check_every_label_has_input(
+    labeled: set[str], records: list[InputRecord], dropped: set[str]
+) -> None:
+    missing = labeled - {record["trace_id"] for record in records} - dropped
+    if missing:
+        raise ValueError(f"labeled turns missing from the sessions: {sorted(missing)}")
