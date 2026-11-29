@@ -1,0 +1,39 @@
+{
+  "judge_id": "misses_store_orders-v0",
+  "split": "dev",
+  "tpr": 0.6061,
+  "tnr": 0.6923,
+  "tpr_interval": [
+    0.4368,
+    0.7532
+  ],
+  "tnr_interval": [
+    0.4237,
+    0.8732
+  ],
+  "agreement": 0.6304,
+  "tp": 20,
+  "fn": 13,
+  "tn": 9,
+  "fp": 4,
+  "n": 46,
+  "disagreements": [
+    "22f0af59d66a9d1fe88a9fff38b7b92e",
+    "3b14d86eb8280273e7946e5cffc0023c",
+    "5649ffb00905ae070eeb5a465676fee6",
+    "66bc63068ecace5e3332136d8096c7c9",
+    "72e33e745ff92828f0337c57e7e1695f",
+    "77fef59b98d57cf63fbe1822cc05030f",
+    "7d614db08a876f0c70541e0a5d567b6b",
+    "c16f0ae32063ae27d4780ba1d3abd8e4",
+    "c23630503c3dd267ed10b20e804092d3",
+    "c25a826cbb7a40fae52972146aa2ec81",
+    "c27b7eb2d4201adda6a6be1d119147bd",
+    "c4ff39f028c91c0cd1f0fa41cb97a961",
+    "e1ad182bc41ee81500c28a8644fa5f23",
+    "e2e0f7095958a198f9835472f63f88c8",
+    "f3c5672b6283128027a95b38a3f62c2c",
+    "f5039a0e38808e9d4764016064fd0eb5",
+    "f652de0be96ba441b8c069e697ce0543"
+  ]
+}

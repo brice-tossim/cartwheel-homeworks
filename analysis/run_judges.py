@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
 
-from analysis.helpers import _state, split_labels
+from analysis.helpers import _state, judge_alignment, register_judge, run_judge, split_labels
 from analysis.helpers.normalization import SessionGroup, TraceRecord
 from analysis.review_app.sessions import load_sessions
 from analysis.review_app.view import _session_context, _system_prompt
@@ -282,6 +283,74 @@ def _new_split(mode: str, seed: int) -> dict[str, list[str]]:
         min_per_class=10,
         eligible_trace_ids=[str(record["trace_id"]) for record in records],
     )
+
+
+# A dated snapshot, so the provider cannot change the judge between runs.
+JUDGE_MODEL = "gpt-4o-mini-2024-07-18"
+_TRACE_SOURCE_ENV = "CARTWHEEL_JUDGE_TRACE_SOURCE"
+
+type Classifier = Callable[[str, list[str]], dict[str, int]]
+
+
+class DevelopmentResult(TypedDict):
+    """One prompt version's development run."""
+
+    judge_id: str
+    metrics: dict[str, object]
+
+
+def run_development(
+    mode: str,
+    prompt_path: str | Path,
+    classify: Classifier | None = None,
+) -> DevelopmentResult:
+    """Run one prompt version on the dev split and save its metrics.
+
+    The prompt is registered as a new judge version, unless the same prompt
+    text was already registered on the same model, in which case that judge
+    is resumed and only its missing predictions are made. The judge reads
+    ``analysis/state/hw5_trace_inputs.json`` unless
+    ``CARTWHEEL_JUDGE_TRACE_SOURCE`` is already set. Metrics (TPR, TNR,
+    their 95% Wilson intervals, confusion counts and disagreements) are
+    written to ``analysis/report/dev-<judge_id>.json``. Without ``classify``
+    this calls the judge model and costs money.
+
+    Args:
+        mode: the failure mode the prompt judges.
+        prompt_path: the prompt file, e.g. ``analysis/prompts/<mode>-v0.txt``.
+        classify: replaces the live judge model, for tests.
+
+    Returns:
+        The judge id and its development metrics.
+    """
+    _use_saved_inputs()
+    judge_id = _judge_for(mode, Path(prompt_path).read_text())
+    run_judge(judge_id, split="dev", batch_size=10, classify=classify)
+    metrics = _dev_metrics(judge_id)
+    _write_dev_report(judge_id, metrics)
+    return DevelopmentResult(judge_id=judge_id, metrics=metrics)
+
+
+def _use_saved_inputs() -> None:
+    os.environ.setdefault(_TRACE_SOURCE_ENV, str(_state.state_path(INPUTS_FILE)))
+
+
+def _judge_for(mode: str, prompt_text: str) -> str:
+    # Resuming an interrupted run must not register a duplicate version.
+    history = _state.read_json(_state.state_path("judges", f"_history_{mode}.json"), {"versions": []})
+    for version in history["versions"]:
+        judge = _state.read_json(_state.state_path("judges", f"{version['judge_id']}.json"), {})
+        if judge.get("prompt_text") == prompt_text and judge.get("model") == JUDGE_MODEL:
+            return str(version["judge_id"])
+    return register_judge(mode=mode, prompt_text=prompt_text, judge_model=JUDGE_MODEL)["judge_id"]
+
+
+def _dev_metrics(judge_id: str) -> dict[str, object]:
+    return {"judge_id": judge_id, **judge_alignment(judge_id, split="dev")}
+
+
+def _write_dev_report(judge_id: str, metrics: dict[str, object]) -> None:
+    _state.write_json(_state.state_root().parent / "report" / f"dev-{judge_id}.json", metrics)
 
 
 _STEPS: dict[str, Callable[[str], object]] = {
