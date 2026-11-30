@@ -231,6 +231,11 @@ mark.is-flashing, .is-flashing { animation: flash 1.2s ease-out; }
 .unlinked-notes { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px dashed var(--control-line); border-radius: 10px; background: var(--surface-soft); }
 .unlinked-notes h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .unlinked-notes p { margin: 0; font-size: 13px; }
+.note-link { flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -2px; font-size: 13px; }
+.note-link label { flex-basis: 100%; }
+.note-link select { flex: 1 1 0; width: auto; min-width: 0; min-height: 36px; padding: 0 8px; font-size: 13px; }
+.note-link .button[disabled] { opacity: 0.5; cursor: not-allowed; }
+.label-linked { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--surface-soft); font-size: 13px; }
 .decisions-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 .decisions-foot .button[disabled] { opacity: 0.5; cursor: not-allowed; }
 

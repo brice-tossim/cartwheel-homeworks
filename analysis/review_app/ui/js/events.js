@@ -7,7 +7,7 @@ import { go, openNoteInRead, select, toggleList } from "./navigation.js";
 import { act, currentTurnId, decideSuggestion, focusNoteBox, markNoFailure, removeNote, rewordNote, saveTurnNote, showSavedNote, showSuggestion } from "./note-actions.js";
 import { hidePopover, openPopoverForSelection, savePopoverNote } from "./selection-popover.js";
 import { loadAll } from "./server.js";
-import { saveLabels } from "./label-actions.js";
+import { linkNote, saveLabels } from "./label-actions.js";
 import { filterJudge, openDisagreement, pickJudge, pickVerdict, relabel, saveReview, setNoteKind, stepDisagreement, typeWhy } from "./judge-actions.js";
 import { cancelBoundary, editBoundary, pickNearest, saveBoundary } from "./mode-actions.js";
 import { renderSide } from "./side-panel.js";
@@ -110,6 +110,12 @@ export function bindClicks() {
     const traceId = event.target.dataset?.draft;
     if (traceId) state.drafts[traceId] = event.target.value;
   });
+  $("side").addEventListener("change", (event) => {
+    const noteId = event.target.dataset?.linkPick;
+    if (!noteId) return;
+    state.labelLinkPick[noteId] = event.target.value;
+    renderSide();
+  });
   $("side").addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
     if (!button) return;
@@ -151,6 +157,7 @@ export function bindClicks() {
       renderSide();
     }
     if (action === "save-labels") saveLabels(button.dataset.trace);
+    if (action === "label-link") linkNote(noteId, button.dataset.trace);
     if (action === "toggle-rules") {
       state.rulesOpen = !state.rulesOpen;
       remember("rulesOpen", state.rulesOpen);

@@ -31,6 +31,7 @@ function decisionsBody(traceId) {
   const checked = decisions.filter(([, d]) => d.checked).length;
   return `<p class="muted decisions-intro">Pre-filled from your notes. Check each mode, then save the turn.</p>    ${decisions.map(([mode, d]) => decisionBlock(mode, d, traceId)).join("")}
     ${unlinkedBlock(traceId)}
+    ${linkedMessage(traceId)}
     <div class="decisions-foot">
       <span class="muted">${checked} of ${decisions.length} checked</span>
       <button type="button" class="button primary" data-action="save-labels" data-trace="${esc(traceId)}"${checked < decisions.length ? " disabled" : ""}>Save decisions</button>
@@ -104,8 +105,30 @@ function unlinkedBlock(traceId) {
   return `<div class="unlinked-notes" role="group" aria-labelledby="unlinked-title">
     <h3 id="unlinked-title">Not linked to a mode · ${notes.length}</h3>
     <p class="muted">Notes on this turn that no failure mode lists yet.</p>
-    ${notes.map(noteCard).join("")}
+    ${notes.map((note) => noteCard(note) + linkRow(note, traceId)).join("")}
   </div><!-- /unlinked-notes -->`;
+}
+
+// Links an unlinked note to the mode picked; the turn's decisions stay as they are.
+function linkRow(note, traceId) {
+  const pick = state.labelLinkPick[note.id] ?? "";
+  const id = `link-${esc(note.id)}`;
+  const options = state.modes.map((mode) => (
+    `<option value="${esc(mode.name)}"${mode.name === pick ? " selected" : ""}>${esc(mode.name)}</option>`
+  ));
+  return `<div class="row note-link">
+    <label class="muted" for="${id}">Link to</label>
+    <select class="input mono" id="${id}" data-link-pick="${esc(note.id)}">
+      <option value="">Choose a mode</option>${options.join("")}
+    </select>
+    <button type="button" class="button small primary" data-action="label-link" data-note="${esc(note.id)}" data-trace="${esc(traceId)}"${pick ? "" : " disabled"}>Link</button>
+  </div>`;
+}
+
+function linkedMessage(traceId) {
+  const linked = state.labelLinked;
+  if (linked?.trace_id !== traceId) return "";
+  return `<p class="muted label-linked" role="status">Note linked to ${esc(linked.mode)}. Set its decision above if it changes.</p>`;
 }
 
 function notesFold(mode, traceId) {

@@ -32,6 +32,8 @@ state.labels = given.labels;
 state.labelDrafts = given.drafts;
 state.labelOpen = new Set(given.open);
 state.labelTurn = given.turn;
+state.labelLinkPick = given.pick ?? {};
+state.labelLinked = given.linked ?? null;
 console.log(labelPanel(given.conversation));
 """
 
@@ -63,10 +65,13 @@ def _panel(
     drafts: dict[str, dict[str, int]] | None = None,
     open_modes: tuple[str, ...] = (),
     turn: dict[str, int] | None = None,
+    pick: dict[str, str] | None = None,
+    linked: dict[str, str] | None = None,
 ) -> str:
     given = {
         "modes": MODES, "notes": NOTES, "labels": labels or [], "drafts": drafts or {},
         "open": list(open_modes), "turn": turn or {}, "conversation": conversation,
+        "pick": pick or {}, "linked": linked,
     }
     result = subprocess.run(
         ["node", "--input-type=module", "-e", _SCRIPT, LABEL_PANEL.as_uri(), json.dumps(given)],
@@ -218,3 +223,40 @@ def test_notes_no_mode_links_sit_in_their_own_block_below_the_modes() -> None:
 
 def test_a_turn_whose_notes_are_all_linked_has_no_unlinked_block() -> None:
     assert "unlinked-notes" not in _panel(TWO_TURNS, turn={"s2": 1})
+
+
+def _link_button(block: str) -> str:
+    match = re.search(r'<button[^>]*data-action="label-link"[^>]*>Link</button>', block)
+    assert match, "no Link button"
+    return match[0]
+
+
+def test_an_unlinked_note_offers_every_mode_to_link_it_to() -> None:
+    block = _unlinked_block(_panel())
+
+    assert 'data-link-pick="n4"' in block
+    assert '<option value="">Choose a mode</option>' in block
+    for mode in ("no_reply", "date_errors", "too_much_detail"):
+        assert f'<option value="{mode}">{mode}</option>' in block
+    assert "disabled" in _link_button(block)
+
+
+def test_picking_a_mode_selects_it_and_enables_link() -> None:
+    block = _unlinked_block(_panel(pick={"n4": "date_errors"}))
+
+    assert '<option value="date_errors" selected>date_errors</option>' in block
+    assert 'data-note="n4"' in _link_button(block)
+    assert "disabled" not in _link_button(block)
+
+
+def test_after_linking_the_turn_says_which_mode_got_the_note() -> None:
+    panel = _panel(linked={"trace_id": "t1", "mode": "no_reply"})
+
+    assert "Note linked to no_reply. Set its decision above if it changes." in panel
+    assert panel.index("Note linked to") < panel.index("Save decisions")
+
+
+def test_the_linked_message_stays_on_its_own_turn() -> None:
+    panel = _panel(TWO_TURNS, turn={"s2": 1}, linked={"trace_id": "t1", "mode": "no_reply"})
+
+    assert "Note linked to" not in panel

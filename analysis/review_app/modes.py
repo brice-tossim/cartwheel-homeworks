@@ -82,7 +82,7 @@ class BadBoundary(ValueError):
 
 
 class BadNoteKind(ValueError):
-    """The kind is not failure or close_negative, or the mode doesn't link the note."""
+    """The kind is not failure or close_negative."""
 
 
 type NoteKind = Literal["failure", "close_negative"]
@@ -112,34 +112,31 @@ def save_boundary(name: str, nearest_mode: str | None, boundary: str) -> ModeVie
 
 
 def save_note_kind(name: str, note_id: str, kind: str) -> ModeView:
-    """Count one of a mode's notes as a failure or as a close negative, and return the mode.
+    """Count a note as one of a mode's failures or close negatives, and return the mode.
 
-    The note's turn follows it: the turn is one of the mode's examples while
-    any of its notes counts as a failure, else a close negative while any of
-    its notes counts as one.
+    A note the mode doesn't list yet joins it. The note's turn follows it: the
+    turn is one of the mode's examples while any of its notes counts as a
+    failure, else a close negative while any of its notes counts as one.
 
     Raises:
         UnknownMode: no mode has this name.
-        BadNoteKind: the kind is not failure or close_negative, or the mode
-            lists the note neither as a failure nor as a close negative.
+        UnknownNote: no note has this id.
+        BadNoteKind: the kind is not failure or close_negative.
     """
     patterns = _patterns()
     pattern = _find(patterns, name)
-    _move_note(pattern, note_id, _checked_kind(pattern, note_id, kind))
-    _place_turn(pattern, _trace_of(note_id))
+    trace_id = _trace_of(note_id)
+    _move_note(pattern, note_id, _checked_kind(kind))
+    _place_turn(pattern, trace_id)
     _save_modes(patterns)
     return _view(pattern, _batch_numbers(load_batches()))
 
 
-def _checked_kind(pattern: Pattern, note_id: str, kind: str) -> NoteKind:
+def _checked_kind(kind: str) -> NoteKind:
     for known in _NOTE_KINDS:
         if kind == known:
-            break
-    else:
-        raise BadNoteKind(f"kind {kind} is neither failure nor close_negative")
-    if note_id not in pattern["note_ids"] + pattern.get("close_negative_note_ids", []):
-        raise BadNoteKind(f"{pattern['name']} links no note {note_id}")
-    return known
+            return known
+    raise BadNoteKind(f"kind {kind} is neither failure nor close_negative")
 
 
 def _move_note(pattern: Pattern, note_id: str, kind: NoteKind) -> None:

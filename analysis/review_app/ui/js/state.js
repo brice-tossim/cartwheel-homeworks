@@ -37,6 +37,8 @@ export const state = {
   labelDrafts: {},
   labelOpen: new Set(),
   labelTurn: {},
+  labelLinkPick: {},
+  labelLinked: null,
   judges: [],
   judgeReviews: [],
   judgeId: remembered("judgeId", null),

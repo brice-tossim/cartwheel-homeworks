@@ -529,7 +529,7 @@ def test_a_note_moved_to_the_close_negatives_answers_the_updated_mode(base_url: 
 
 @pytest.mark.parametrize(("path", "body", "expected"), [
     ("/api/modes/ghost/notes/n1", {"kind": "failure"}, 404),
-    ("/api/modes/no_reply/notes/n9", {"kind": "failure"}, 400),
+    ("/api/modes/no_reply/notes/n9", {"kind": "failure"}, 404),
     ("/api/modes/no_reply/notes/n1", {"kind": "maybe"}, 400),
     ("/api/modes/no_reply/notes/n1", {}, 400),
 ])
