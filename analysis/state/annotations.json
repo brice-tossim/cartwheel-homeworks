@@ -2349,6 +2349,17 @@
       "ts": "2026-11-17T06:05:07.288190+00:00",
       "history": [],
       "removed_ts": null
+    },
+    {
+      "id": "78ae35c6d09c",
+      "trace_id": "77fef59b98d57cf63fbe1822cc05030f",
+      "kind": "note",
+      "quote": "Recent orders were listed but store names were not visible in the order list; recent order IDs include 1145 ($34.00 delivered 2026-06-22, refund eligible), 6248 ($261.75 delivered 2026-06-05, refund eligible), 4735 ($250.75 delivered 2026-05-06), 878 ($85.25 delivered 2026-04-30), 9797 ($89.75 delivered 2026-04-16), plus older orders.",
+      "step": 5,
+      "note": "The agent wasn't able to identify the store id despite the fact that `list_my_orders` listed the store id",
+      "ts": "2026-11-30T06:52:42.803724+00:00",
+      "history": [],
+      "removed_ts": null
     }
   ]
 }

@@ -8,13 +8,10 @@
       "status": "candidate",
       "added_in": "batch_1",
       "note_ids": [
-        "18ee98945349",
         "803ddd423850",
         "a816eee858fc",
         "5500a36f92f9",
         "d598f0977dc6",
-        "024dde2d0cc1",
-        "5200d871a781",
         "b8ec803605ae",
         "8711e0b3ae04",
         "a5d6b435b5e9",
@@ -43,16 +40,14 @@
         "a805eded7ede",
         "361cdbcef627",
         "7939ef055f68",
-        "765e1bb3a3ba"
+        "765e1bb3a3ba",
+        "78ae35c6d09c"
       ],
       "example_trace_ids": [
-        "7d614db08a876f0c70541e0a5d567b6b",
         "c0749c66ca2a0db2b0123f85a34dc9ad",
         "a7e9dd4474c34bc14ed71fcdd4fbfd21",
         "c77bc73de2930040ef5ae5ad718ed92d",
         "fb77a52d811e50e4f54c71c131a02f6a",
-        "e2e0f7095958a198f9835472f63f88c8",
-        "72e33e745ff92828f0337c57e7e1695f",
         "2c9307a33819ac9bb904c3366004e0ae",
         "1bd924606faee465e332ea3af1420565",
         "275066f1e2548fbf11f2cc1d5e28ca96",
@@ -77,7 +72,8 @@
         "8b8e1cf662d952e292a5c8d690562c1a",
         "d06b5de3734d75fb10eb21058f003182",
         "95f876b55ef425963d73051945054f00",
-        "6e1108f51db7a3780b52eadee95a2fcd"
+        "6e1108f51db7a3780b52eadee95a2fcd",
+        "77fef59b98d57cf63fbe1822cc05030f"
       ],
       "any_instance_count": 29,
       "close_negative_trace_ids": [
@@ -95,7 +91,10 @@
         "dd14ea25e0d1071e520016392f970dc1",
         "94b6ab798f49f16a9b82aca1d3edc7f5",
         "55e41507adf80abac4e44fa5145eb204",
-        "22f0af59d66a9d1fe88a9fff38b7b92e"
+        "22f0af59d66a9d1fe88a9fff38b7b92e",
+        "72e33e745ff92828f0337c57e7e1695f",
+        "7d614db08a876f0c70541e0a5d567b6b",
+        "e2e0f7095958a198f9835472f63f88c8"
       ],
       "merged_from": [
         {
@@ -119,6 +118,7 @@
         }
       ],
       "close_negative_note_ids": [
+        "5200d871a781",
         "774dc9463252",
         "3f5377057d76",
         "3b50613d859e",
@@ -132,7 +132,9 @@
         "5f176a930367",
         "9d8852ca4364",
         "2ea1b591df69",
-        "711c00cbfea8"
+        "711c00cbfea8",
+        "18ee98945349",
+        "024dde2d0cc1"
       ],
       "evaluator_type": "llm_judge",
       "requirement_source": [
