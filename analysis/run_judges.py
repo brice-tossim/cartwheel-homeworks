@@ -9,6 +9,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
 
+from dotenv import load_dotenv
+
 from analysis.helpers import _state, judge_alignment, register_judge, run_judge, split_labels
 from analysis.helpers.normalization import SessionGroup, TraceRecord
 from analysis.review_app.sessions import load_sessions
@@ -308,12 +310,15 @@ def run_development(
 
     The prompt is registered as a new judge version, unless the same prompt
     text was already registered on the same model, in which case that judge
-    is resumed and only its missing predictions are made. The judge reads
+    is resumed and only its missing predictions are made. When the latest
+    version has no predictions (its run failed before any), an edited prompt
+    replaces it and keeps its version number. The judge reads
     ``analysis/state/hw5_trace_inputs.json`` unless
     ``CARTWHEEL_JUDGE_TRACE_SOURCE`` is already set. Metrics (TPR, TNR,
     their 95% Wilson intervals, confusion counts and disagreements) are
     written to ``analysis/report/dev-<judge_id>.json``. Without ``classify``
-    this calls the judge model and costs money.
+    this calls the judge model and costs money; the model's key must already
+    be in the environment (the ``develop`` command line step loads ``.env``).
 
     Args:
         mode: the failure mode the prompt judges.
@@ -337,12 +342,34 @@ def _use_saved_inputs() -> None:
 
 def _judge_for(mode: str, prompt_text: str) -> str:
     # Resuming an interrupted run must not register a duplicate version.
-    history = _state.read_json(_state.state_path("judges", f"_history_{mode}.json"), {"versions": []})
+    history = _state.read_json(_history_path(mode), {"versions": []})
     for version in history["versions"]:
-        judge = _state.read_json(_state.state_path("judges", f"{version['judge_id']}.json"), {})
+        judge = _state.read_json(_judge_path(str(version["judge_id"])), {})
         if judge.get("prompt_text") == prompt_text and judge.get("model") == JUDGE_MODEL:
             return str(version["judge_id"])
+    _drop_unused_latest(mode, history)
     return register_judge(mode=mode, prompt_text=prompt_text, judge_model=JUDGE_MODEL)["judge_id"]
+
+
+def _drop_unused_latest(mode: str, history: dict[str, list[dict[str, str]]]) -> None:
+    # A version whose run failed before any prediction was never measured,
+    # so an edited prompt takes its number instead of spending a revision.
+    if not history["versions"]:
+        return
+    latest = str(history["versions"][-1]["judge_id"])
+    if _state.read_json(_judge_path(latest), {}).get("predictions"):
+        return
+    _judge_path(latest).unlink(missing_ok=True)
+    history["versions"].pop()
+    _state.write_json(_history_path(mode), history)
+
+
+def _history_path(mode: str) -> Path:
+    return _state.state_path("judges", f"_history_{mode}.json")
+
+
+def _judge_path(judge_id: str) -> Path:
+    return _state.state_path("judges", f"{judge_id}.json")
 
 
 def _dev_metrics(judge_id: str) -> dict[str, object]:
@@ -360,6 +387,9 @@ _STEPS: dict[str, Callable[[str], object]] = {
 }
 
 
+_DEVELOP = "develop"
+
+
 def main(argv: list[str] | None = None) -> None:
     """Run one step from the command line and print its result as JSON.
 
@@ -367,19 +397,43 @@ def main(argv: list[str] | None = None) -> None:
     ``step`` is ``export_labels``, ``prepare_inputs`` or ``split_data`` and
     ``mode`` defaults to ``misses_store_orders``.
 
+    ``uv run python -m analysis.run_judges develop [mode] --prompt <file>``
+    runs that prompt on the dev split with the judge model, which costs
+    money, and prints its judge id and metrics (see ``run_development``).
+
+    The ``.env`` file in the current directory is loaded first, so the judge
+    model's key comes from it. Variables already set in the environment win.
+
     Args:
         argv: the arguments after the program name. Defaults to ``sys.argv``.
+
+    Raises:
+        SystemExit: the arguments are invalid, or ``develop`` has no ``--prompt``.
     """
-    step, mode = _parse_args(argv)
-    _print_json(_STEPS[step](mode))
+    _load_env_file()
+    step, mode, prompt = _parse_args(argv)
+    _print_json(_run_step(step, mode, prompt))
 
 
-def _parse_args(argv: list[str] | None) -> tuple[str, str]:
+def _load_env_file() -> None:
+    load_dotenv(Path.cwd() / ".env")
+
+
+def _parse_args(argv: list[str] | None) -> tuple[str, str, str | None]:
     parser = argparse.ArgumentParser(prog="analysis.run_judges")
-    parser.add_argument("step", choices=sorted(_STEPS))
+    parser.add_argument("step", choices=sorted([*_STEPS, _DEVELOP]))
     parser.add_argument("mode", nargs="?", default="misses_store_orders")
+    parser.add_argument("--prompt", help="the prompt file, required by develop")
     args = parser.parse_args(argv)
-    return str(args.step), str(args.mode)
+    if args.step == _DEVELOP and not args.prompt:
+        parser.error("develop needs --prompt <file>")
+    return str(args.step), str(args.mode), args.prompt
+
+
+def _run_step(step: str, mode: str, prompt: str | None) -> object:
+    if step == _DEVELOP and prompt:
+        return run_development(mode, prompt)
+    return _STEPS[step](mode)
 
 
 def _print_json(result: object) -> None:
