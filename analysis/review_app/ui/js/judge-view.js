@@ -205,8 +205,31 @@ function verdictBox(title, verdict) {
 function critiqueCard(d) {
   return `<section class="card side-card" aria-labelledby="critique-title">
     <h2 id="critique-title">Judge’s critique</h2>
-    <p class="critique">${d.critique ? esc(d.critique) : '<span class="muted">The judge left no critique for this turn.</span>'}</p>
+    ${critiqueBody(d.critique)}
   </section>`;
+}
+
+function critiqueBody(critique) {
+  if (!critique) return '<p class="critique"><span class="muted">The judge left no critique for this turn.</span></p>';
+  const steps = numberedSteps(critique);
+  if (steps.length < 2) return `<p class="critique">${esc(critique)}</p>`;
+  return `<ol class="critique-steps">${steps.map((step) => `<li>${esc(step)}</li>`).join("")}</ol>`;
+}
+
+// "1. … 2. …" on one line → its steps. A step marker is the next number in
+// sequence at the start or after a sentence end, so "Store id 4. 4. A shopper"
+// splits only before the second 4.
+function numberedSteps(critique) {
+  const text = critique.trim();
+  const starts = [];
+  let next = 1;
+  for (const match of text.matchAll(/(?:^|(?<=[.!?:]\s+)|(?<=\n\s*))(\d+)\.\s/g)) {
+    if (Number(match[1]) !== next) continue;
+    starts.push({ at: match.index, body: match.index + match[0].length });
+    next += 1;
+  }
+  if (!starts.length || starts[0].at !== 0) return [];
+  return starts.map((start, i) => text.slice(start.body, starts[i + 1]?.at ?? text.length).trim());
 }
 
 function reviewCard(d) {

@@ -327,6 +327,7 @@ mark.is-flashing, .is-flashing { animation: flash 1.2s ease-out; }
 .judge-note-kind .muted { flex-basis: 100%; font-size: 13px; }
 .judge-note-saved { margin: 0; font-size: 13px; }
 .critique { margin: 0; font-size: 14px; line-height: 1.55; color: #2E333B; white-space: pre-wrap; }
+.critique-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.55; color: #2E333B; }
 .button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-ink); font-weight: 600; }
 .label-hint { margin: 0; padding: 10px 12px; background: var(--note); border: 1px solid var(--note-line); border-radius: 8px; font-size: 14px; }
 .label-hint .link-button { font-size: 14px; min-height: 0; text-decoration: underline; }

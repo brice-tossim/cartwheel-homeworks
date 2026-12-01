@@ -173,3 +173,33 @@ def test_no_judge_yet_says_so() -> None:
     listing = _text(_render(judges=[]), "list")
 
     assert "No judge has dev verdicts yet" in listing
+
+
+def _with_critique(critique: str) -> dict[str, object]:
+    disagreement = {"trace_id": "f1bbbbbbbbbb", "human": "Fail", "judge": "Pass", "critique": critique}
+    return {**JUDGE, "disagreements": [disagreement]}
+
+
+def test_a_critique_in_numbered_steps_shows_one_step_per_item() -> None:
+    judge = _with_critique("1. The agent replied. 2. Copperline Tools is named. 3. Store id 14. 4. A <shopper> can list orders.")
+    side = _text(_render(judges=[judge], judgeTrace="f1bbbbbbbbbb"), "side")
+
+    assert "<li>The agent replied.</li>" in side
+    assert "<li>Store id 14.</li>" in side
+    assert "<li>A &lt;shopper&gt; can list orders.</li>" in side
+
+
+def test_a_number_inside_a_step_does_not_start_a_new_one() -> None:
+    judge = _with_critique("1. The agent replied. 2. Store id 4. 3. Pass.")
+    side = _text(_render(judges=[judge], judgeTrace="f1bbbbbbbbbb"), "side")
+
+    assert "<li>Store id 4.</li>" in side
+    assert "<li>Pass.</li>" in side
+
+
+def test_a_critique_without_steps_stays_a_paragraph() -> None:
+    judge = _with_critique("Store 4 is in play, so the agent used its orders.")
+    side = _text(_render(judges=[judge], judgeTrace="f1bbbbbbbbbb"), "side")
+
+    assert "<li>" not in side
+    assert "Store 4 is in play, so the agent used its orders." in side
