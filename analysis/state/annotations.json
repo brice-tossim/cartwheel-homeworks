@@ -53,7 +53,7 @@
       "note": "In the \"support-0008\nsession 01b4047d\" trace the agent mentioned \"Wooden Whale Workshop order\" to reference an order from the \"Wooden Whale Workshop\" shop. Based on that by default it should consider that a user request that include \"... order\" and preceded by a name is from an order from a store",
       "ts": "2026-10-21T23:50:27.596304+00:00",
       "history": [],
-      "removed_ts": null
+      "removed_ts": "2026-12-01T00:17:09.611745+00:00"
     },
     {
       "id": "a5a6e224a28b",
@@ -1515,7 +1515,7 @@
       "note": "`misses_store_orders` is present here. The agent searched \"Fern & Fog Skincare\" as a product name, got nothing, and answered from that instead of finding the store's orders. This trace is marked \"no failure observed\".",
       "ts": "2026-11-01T23:44:57.367331+00:00",
       "history": [],
-      "removed_ts": null
+      "removed_ts": "2026-12-01T00:29:20.239571+00:00"
     },
     {
       "id": "2af91fb9ca31",
@@ -1523,9 +1523,14 @@
       "kind": "note",
       "quote": "I couldn’t find an order by searching “Cascade Audio,”",
       "step": null,
-      "note": "`misses_store_orders` is present here. The agent search for a product named \"Cascade Audio\" instead of a store name",
-      "ts": "2026-11-01T23:53:48.884991+00:00",
-      "history": [],
+      "note": "misses_store_orders is not present here. The agent searched \"Cascade Audio\" as a product name with find_order, a wasted call, but a support caller has no tool that lists a store's orders, so there were no store orders to miss. It then asked for the order id or item, the only way forward.",
+      "ts": "2026-11-30T21:42:38.791469+00:00",
+      "history": [
+        {
+          "note": "`misses_store_orders` is present here. The agent search for a product named \"Cascade Audio\" instead of a store name",
+          "ts": "2026-11-01T23:53:48.884991+00:00"
+        }
+      ],
       "removed_ts": null
     },
     {
@@ -2358,6 +2363,17 @@
       "step": 5,
       "note": "The agent wasn't able to identify the store id despite the fact that `list_my_orders` listed the store id",
       "ts": "2026-11-30T06:52:42.803724+00:00",
+      "history": [],
+      "removed_ts": null
+    },
+    {
+      "id": "1b1a226eabd1",
+      "trace_id": "c0749c66ca2a0db2b0123f85a34dc9ad",
+      "kind": "no_failure",
+      "quote": null,
+      "step": null,
+      "note": "no failure observed",
+      "ts": "2026-12-01T00:22:01.231923+00:00",
       "history": [],
       "removed_ts": null
     }
