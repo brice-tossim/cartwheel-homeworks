@@ -11,7 +11,8 @@ from typing import TypedDict
 
 from dotenv import load_dotenv
 
-from analysis.helpers import _state, judge_alignment, register_judge, run_judge, split_labels
+from analysis.helpers import _state, freeze_judge, judge_alignment, register_judge, run_judge, split_labels
+from analysis.helpers.guards import is_frozen
 from analysis.helpers.normalization import SessionGroup, TraceRecord
 from analysis.review_app.sessions import load_sessions
 from analysis.review_app.view import _session_context, _system_prompt
@@ -377,7 +378,51 @@ def _dev_metrics(judge_id: str) -> dict[str, object]:
 
 
 def _write_dev_report(judge_id: str, metrics: dict[str, object]) -> None:
-    _state.write_json(_state.state_root().parent / "report" / f"dev-{judge_id}.json", metrics)
+    _write_report("dev", judge_id, metrics)
+
+
+def _write_report(split: str, judge_id: str, metrics: dict[str, object]) -> None:
+    _state.write_json(_state.state_root().parent / "report" / f"{split}-{judge_id}.json", metrics)
+
+
+def run_test(judge_id: str, classify: Classifier | None = None) -> dict[str, object]:
+    """Freeze the chosen judge, run it on the test split and save its metrics.
+
+    The judge is frozen first, which locks its prompt and opens the test
+    split. Run this once, on the final version. If a run stops partway,
+    rerun it: an already frozen judge is not frozen again, and only the
+    missing test predictions are made. Metrics (TPR, TNR, their 95% Wilson
+    intervals, confusion counts, class counts as ``pass`` and ``fail``, and
+    disagreements) are written to ``analysis/report/test-<judge_id>.json``.
+    Without ``classify`` this calls the judge model and costs money; the
+    model's key must already be in the environment.
+
+    Args:
+        judge_id: the judge version to freeze and test, e.g.
+            ``misses_store_orders-v2``.
+        classify: replaces the live judge model, for tests.
+
+    Returns:
+        The saved test metrics.
+    """
+    _use_saved_inputs()
+    _freeze_once(judge_id)
+    run_judge(judge_id, split="test", batch_size=10, classify=classify)
+    metrics = _test_metrics(judge_id)
+    _write_report("test", judge_id, metrics)
+    return metrics
+
+
+def _freeze_once(judge_id: str) -> None:
+    # Freezing is one-way; a resumed run finds the judge already frozen.
+    if not is_frozen(_state.read_json(_judge_path(judge_id), {})):
+        freeze_judge(judge_id)
+
+
+def _test_metrics(judge_id: str) -> dict[str, object]:
+    alignment = judge_alignment(judge_id, split="test")
+    counts = {"pass": alignment["tp"] + alignment["fn"], "fail": alignment["tn"] + alignment["fp"]}
+    return {"judge_id": judge_id, **alignment, **counts}
 
 
 _STEPS: dict[str, Callable[[str], object]] = {
@@ -388,6 +433,8 @@ _STEPS: dict[str, Callable[[str], object]] = {
 
 
 _DEVELOP = "develop"
+_TEST = "test"
+_DEFAULT_MODE = "misses_store_orders"
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -401,6 +448,10 @@ def main(argv: list[str] | None = None) -> None:
     runs that prompt on the dev split with the judge model, which costs
     money, and prints its judge id and metrics (see ``run_development``).
 
+    ``uv run python -m analysis.run_judges test <judge_id>`` freezes that
+    judge, runs it on the test split with the judge model, which costs
+    money, and prints its test metrics (see ``run_test``).
+
     The ``.env`` file in the current directory is loaded first, so the judge
     model's key comes from it. Variables already set in the environment win.
 
@@ -408,7 +459,8 @@ def main(argv: list[str] | None = None) -> None:
         argv: the arguments after the program name. Defaults to ``sys.argv``.
 
     Raises:
-        SystemExit: the arguments are invalid, or ``develop`` has no ``--prompt``.
+        SystemExit: the arguments are invalid, ``develop`` has no
+            ``--prompt``, or ``test`` has no judge id.
     """
     _load_env_file()
     step, mode, prompt = _parse_args(argv)
@@ -421,18 +473,22 @@ def _load_env_file() -> None:
 
 def _parse_args(argv: list[str] | None) -> tuple[str, str, str | None]:
     parser = argparse.ArgumentParser(prog="analysis.run_judges")
-    parser.add_argument("step", choices=sorted([*_STEPS, _DEVELOP]))
-    parser.add_argument("mode", nargs="?", default="misses_store_orders")
+    parser.add_argument("step", choices=sorted([*_STEPS, _DEVELOP, _TEST]))
+    parser.add_argument("mode", nargs="?", help=f"the mode (default {_DEFAULT_MODE}), or the judge id for test")
     parser.add_argument("--prompt", help="the prompt file, required by develop")
     args = parser.parse_args(argv)
     if args.step == _DEVELOP and not args.prompt:
         parser.error("develop needs --prompt <file>")
-    return str(args.step), str(args.mode), args.prompt
+    if args.step == _TEST and not args.mode:
+        parser.error("test needs the judge id, e.g. misses_store_orders-v2")
+    return str(args.step), str(args.mode or _DEFAULT_MODE), args.prompt
 
 
 def _run_step(step: str, mode: str, prompt: str | None) -> object:
     if step == _DEVELOP and prompt:
         return run_development(mode, prompt)
+    if step == _TEST:
+        return run_test(mode)
     return _STEPS[step](mode)
 
 
