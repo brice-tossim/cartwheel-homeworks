@@ -11,10 +11,6 @@
     {
       "judge_id": "misses_store_orders-v2",
       "prompt_hash": "9c5071eb84f9"
-    },
-    {
-      "judge_id": "misses_store_orders-v3",
-      "prompt_hash": "12caafdeb24d"
     }
   ]
 }
