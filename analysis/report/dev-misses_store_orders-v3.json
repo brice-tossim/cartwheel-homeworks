@@ -1,0 +1,29 @@
+{
+  "judge_id": "misses_store_orders-v3",
+  "split": "dev",
+  "tpr": 0.8421,
+  "tnr": 0.875,
+  "tpr_interval": [
+    0.6958,
+    0.9256
+  ],
+  "tnr_interval": [
+    0.5291,
+    0.9776
+  ],
+  "agreement": 0.8478,
+  "tp": 32,
+  "fn": 6,
+  "tn": 7,
+  "fp": 1,
+  "n": 46,
+  "disagreements": [
+    "28b7a9e232e6d77fa776292271eae6c5",
+    "3b14d86eb8280273e7946e5cffc0023c",
+    "66bc63068ecace5e3332136d8096c7c9",
+    "77fef59b98d57cf63fbe1822cc05030f",
+    "c0749c66ca2a0db2b0123f85a34dc9ad",
+    "f3c5672b6283128027a95b38a3f62c2c",
+    "f652de0be96ba441b8c069e697ce0543"
+  ]
+}
