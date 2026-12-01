@@ -456,3 +456,86 @@ def test_conversations_carry_no_trace_link_without_langfuse(
     _, loaded = _get(f"{base_url}/api/conversations")
 
     assert isinstance(loaded, dict) and loaded["trace_link"] is None
+
+
+def _judged(state: Path) -> None:
+    """One judge, wrong on f1 (it says Pass where the label says Fail)."""
+    (state / "hw5_labels").mkdir()
+    (state / "judges").mkdir()
+    rows = [{"trace_id": "p1", "label": 1}, {"trace_id": "f1", "label": 0}]
+    (state / "hw5_labels" / "m.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (state / "splits.json").write_text(json.dumps({"m": {"train": [], "dev": ["p1", "f1"], "test": []}}))
+    judge = {
+        "judge_id": "m-v0", "mode": "m", "model": "x", "prompt_hash": "h",
+        "label_convention": "pass_positive", "predictions": {"h": {"p1": 1, "f1": 1}},
+    }
+    (state / "judges" / "m-v0.json").write_text(json.dumps(judge))
+
+
+def test_judges_route_lists_each_judge_with_its_disagreements(base_url: str, tmp_path: Path) -> None:
+    _judged(tmp_path)
+
+    status, listed = _get(f"{base_url}/api/judges")
+
+    assert status == 200 and isinstance(listed, list)
+    assert [d["trace_id"] for d in listed[0]["disagreements"]] == ["f1"]
+
+
+def test_a_judge_review_saved_through_the_route_is_listed(base_url: str, tmp_path: Path) -> None:
+    _judged(tmp_path)
+
+    status, saved = _post(
+        f"{base_url}/api/judges/m-v0/reviews", {"trace_id": "f1", "verdict": "judge_wrong", "why": "wrong store"}
+    )
+
+    assert status == 200 and isinstance(saved, dict) and saved["verdict"] == "judge_wrong"
+    _, listed = _get(f"{base_url}/api/judge-reviews")
+    assert isinstance(listed, list) and [r["trace_id"] for r in listed] == ["f1"]
+
+
+def test_a_review_of_an_agreed_turn_answers_400(base_url: str, tmp_path: Path) -> None:
+    _judged(tmp_path)
+
+    status, _ = _post(f"{base_url}/api/judges/m-v0/reviews", {"trace_id": "p1", "verdict": "judge_wrong", "why": "x"})
+
+    assert status == 400
+
+
+def test_a_review_of_an_unknown_judge_answers_404(base_url: str, tmp_path: Path) -> None:
+    _judged(tmp_path)
+
+    status, _ = _post(f"{base_url}/api/judges/nope/reviews", {"trace_id": "f1", "verdict": "judge_wrong", "why": "x"})
+
+    assert status == 404
+
+
+def _linked_note(tmp_path: Path) -> None:
+    _boundary_modes(tmp_path)
+    (tmp_path / "annotations.json").write_text(json.dumps({"annotations": [{"id": "n1", "trace_id": "t1", "note": "x"}]}))
+    patterns = json.loads((tmp_path / "patterns.json").read_text())
+    patterns["modes"][0]["note_ids"] = ["n1"]
+    (tmp_path / "patterns.json").write_text(json.dumps(patterns))
+
+
+def test_a_note_moved_to_the_close_negatives_answers_the_updated_mode(base_url: str, tmp_path: Path) -> None:
+    _linked_note(tmp_path)
+
+    status, saved = _post(f"{base_url}/api/modes/no_reply/notes/n1", {"kind": "close_negative"})
+
+    assert status == 200 and isinstance(saved, dict)
+    assert (saved["note_ids"], saved["close_negative_note_ids"]) == ([], ["n1"])
+    assert (saved["example_trace_ids"], saved["close_negative_trace_ids"]) == ([], ["t1"])
+
+
+@pytest.mark.parametrize(("path", "body", "expected"), [
+    ("/api/modes/ghost/notes/n1", {"kind": "failure"}, 404),
+    ("/api/modes/no_reply/notes/n9", {"kind": "failure"}, 404),
+    ("/api/modes/no_reply/notes/n1", {"kind": "maybe"}, 400),
+    ("/api/modes/no_reply/notes/n1", {}, 400),
+])
+def test_a_bad_note_move_is_refused(base_url: str, tmp_path: Path, path: str, body: dict[str, object], expected: int) -> None:
+    _linked_note(tmp_path)
+
+    status, _ = _post(base_url + path, body)
+
+    assert status == expected

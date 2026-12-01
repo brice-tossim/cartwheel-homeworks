@@ -19,6 +19,7 @@ dependencies = [
     "docetl>=0.2",
     "raindrop-ai>=0.0.75",
     "raindrop-openai-agents>=0.0.12",
+    "python-dotenv>=1.2.2",
 ]
 
 [dependency-groups]

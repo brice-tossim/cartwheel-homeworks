@@ -4,6 +4,7 @@ import { renderConversation } from "./conversation.js";
 import { renderList } from "./conversation-list.js";
 import { ACTIONS, NO_BATCH, ROLE_ORDER, conversationsWithout, inBatch, matchesBatch, visibleConversations } from "./filters.js";
 import { $, cap, esc } from "./helpers.js";
+import { judgeProgress } from "./judge-view.js";
 import { allTurns, hasPendingSuggestions, hasTurnToLabel, isRead, labelProgress } from "./lookups.js";
 import { renderSide } from "./side-panel.js";
 import { remember, state } from "./state.js";
@@ -21,7 +22,7 @@ function followFilters() {
 }
 
 export function renderAll({ keepScroll = true } = {}) {
-  const panes = [$("conversation"), $("side"), $("list-panel")];
+  const panes = [$("conversation"), $("side"), $("list-panel"), $("judge-list"), $("judge-turn"), $("judge-side")];
   const scrolls = panes.map((pane) => pane.scrollTop);
   const moved = followFilters();
   renderTopbar();
@@ -50,8 +51,13 @@ function renderTopbar() {
   bar.style.minWidth = done ? "6px" : "0";
 }
 
-// Label counts the read turns labeled; the other tabs count the traces read.
+// Label counts the read turns labeled, Judge the disagreements reviewed;
+// the other tabs count the traces read.
 function progress() {
+  if (state.view === "judge") {
+    const [reviewed, total] = judgeProgress();
+    return [reviewed, total, total === 1 ? "disagreement reviewed" : "disagreements reviewed"];
+  }
   if (state.view === "label") {
     const { labeled, read } = labelProgress();
     return [labeled, read, "read turns labeled"];

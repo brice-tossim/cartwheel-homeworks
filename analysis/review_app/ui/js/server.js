@@ -23,7 +23,7 @@ export async function postJSON(url, body = {}) {
 }
 
 export async function loadAll(refresh = false) {
-  const [loaded, notes, suggestions, rules, modes, specRevisions, labels] = await Promise.all([
+  const [loaded, notes, suggestions, rules, modes, specRevisions, labels, judges, judgeReviews] = await Promise.all([
     getJSON(`/api/conversations${refresh ? "?refresh=1" : ""}`),
     getJSON("/api/notes"),
     getJSON("/api/suggestions"),
@@ -31,7 +31,11 @@ export async function loadAll(refresh = false) {
     getJSON("/api/modes"),
     getJSON("/api/spec-revisions"),
     getJSON("/api/labels"),
+    getJSON("/api/judges"),
+    getJSON("/api/judge-reviews"),
   ]);
+  state.judges = judges;
+  state.judgeReviews = judgeReviews;
   state.source = loaded.source;
   state.fallbackReason = loaded.fallback_reason;
   state.traceLink = loaded.trace_link;
@@ -58,6 +62,10 @@ export async function refreshNotes() {
 
 export async function refreshLabels() {
   state.labels = await getJSON("/api/labels");
+}
+
+export async function refreshJudgeReviews() {
+  state.judgeReviews = await getJSON("/api/judge-reviews");
 }
 
 export async function refreshSuggestions() {

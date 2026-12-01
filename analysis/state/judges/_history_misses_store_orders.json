@@ -1,0 +1,16 @@
+{
+  "versions": [
+    {
+      "judge_id": "misses_store_orders-v0",
+      "prompt_hash": "d3f8ea0bc033"
+    },
+    {
+      "judge_id": "misses_store_orders-v1",
+      "prompt_hash": "61060d2ff3af"
+    },
+    {
+      "judge_id": "misses_store_orders-v2",
+      "prompt_hash": "9c5071eb84f9"
+    }
+  ]
+}

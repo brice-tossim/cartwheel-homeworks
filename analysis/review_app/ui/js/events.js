@@ -7,7 +7,8 @@ import { go, openNoteInRead, select, toggleList } from "./navigation.js";
 import { act, currentTurnId, decideSuggestion, focusNoteBox, markNoFailure, removeNote, rewordNote, saveTurnNote, showSavedNote, showSuggestion } from "./note-actions.js";
 import { hidePopover, openPopoverForSelection, savePopoverNote } from "./selection-popover.js";
 import { loadAll } from "./server.js";
-import { saveLabels } from "./label-actions.js";
+import { linkNote, saveLabels } from "./label-actions.js";
+import { filterJudge, openDisagreement, pickJudge, pickVerdict, relabel, saveReview, setNoteKind, stepDisagreement, typeWhy } from "./judge-actions.js";
 import { cancelBoundary, editBoundary, pickNearest, saveBoundary } from "./mode-actions.js";
 import { renderSide } from "./side-panel.js";
 import { remember, state } from "./state.js";
@@ -65,6 +66,7 @@ export function bindClicks() {
   $("modes").addEventListener("change", (event) => {
     if (event.target.dataset.action === "pick-nearest") pickNearest(event.target);
   });
+  bindJudge();
   $("list").addEventListener("click", (event) => {
     const row = event.target.closest("[data-id]");
     if (row) select(row.dataset.id);
@@ -108,6 +110,12 @@ export function bindClicks() {
     const traceId = event.target.dataset?.draft;
     if (traceId) state.drafts[traceId] = event.target.value;
   });
+  $("side").addEventListener("change", (event) => {
+    const noteId = event.target.dataset?.linkPick;
+    if (!noteId) return;
+    state.labelLinkPick[noteId] = event.target.value;
+    renderSide();
+  });
   $("side").addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
     if (!button) return;
@@ -149,11 +157,40 @@ export function bindClicks() {
       renderSide();
     }
     if (action === "save-labels") saveLabels(button.dataset.trace);
+    if (action === "label-link") linkNote(noteId, button.dataset.trace);
     if (action === "toggle-rules") {
       state.rulesOpen = !state.rulesOpen;
       remember("rulesOpen", state.rulesOpen);
       renderSide();
     }
+  });
+}
+
+function bindJudge() {
+  $("judge-view").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const { action } = button.dataset;
+    if (action === "judge-filter") filterJudge(button.dataset.filter);
+    if (action === "judge-open") openDisagreement(button.dataset.trace);
+    if (action === "judge-step") stepDisagreement(Number(button.dataset.step));
+    if (action === "judge-verdict") pickVerdict(button.dataset.verdict);
+    if (action === "judge-save") saveReview(button.dataset.trace);
+    if (action === "judge-relabel") relabel(button.dataset.trace);
+    if (action === "judge-note-kind" && button.getAttribute("aria-pressed") !== "true") setNoteKind(button.dataset.note, button.dataset.kind);
+    if (action === "toggle-answer") {
+      const key = button.dataset.key;
+      if (state.openAnswers.has(key)) state.openAnswers.delete(key);
+      else state.openAnswers.add(key);
+      renderAll();
+    }
+  });
+  $("judge-view").addEventListener("change", (event) => {
+    if (event.target.id === "judge-pick") pickJudge(event.target.value);
+  });
+  $("judge-view").addEventListener("input", (event) => {
+    const traceId = event.target.dataset?.judgeWhy;
+    if (traceId) typeWhy(traceId, event.target.value);
   });
 }
 
@@ -171,6 +208,13 @@ export function bindKeys() {
     const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
     if (typing) {
       if (event.key === "Escape") document.activeElement.blur();
+      return;
+    }
+    if (state.view === "judge") {
+      if (event.key === "ArrowRight") stepDisagreement(1);
+      else if (event.key === "ArrowLeft") stepDisagreement(-1);
+      else return;
+      event.preventDefault();
       return;
     }
     if (event.key === "ArrowRight") go(1);
